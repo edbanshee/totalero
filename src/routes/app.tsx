@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { HandCoins, BarChart3, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CloudUpload, CornerDownRight, Eye, EyeOff, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, Wallet, BadgeDollarSign, CircleDollarSign, Check, ArrowUp, ArrowDown } from "lucide-react";
+import { HandCoins, BarChart3, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CloudUpload, CloudAlert, CloudCheck, RefreshCw, CornerDownRight, Eye, EyeOff, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, Wallet, BadgeDollarSign, CircleDollarSign, Check, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo, TopIcons } from "@/components/totalero/common";
@@ -9,11 +9,11 @@ import { TxDialog } from "@/components/totalero/TxDialog";
 import { LinesSection, LoansSection } from "@/components/totalero/Credits";
 import { DeleteDialog, TagsDialog } from "@/components/totalero/Dialogs";
 import { CardsSection } from "@/components/totalero/Cards";
-import { BackupDialog, HistoryDialog } from "@/components/totalero/Backup";
+import { BackupDialog, HistoryDialog, SyncConflictDialog } from "@/components/totalero/Backup";
 import { computeAll, computeCredit, loanRowBalances, type CreditMonth, daysInMonth, FIRST_YEAR, formatMoney, formatNum, LAST_YEAR, tagTotals, type Tag, makeDate, monthKey, parseDate, quincenaOf, type Half, type Tx } from "@/lib/engine";
 import { duplicateTx, moveInDay, moveNextMonth, moveOtherHalf, setState, updateTx, useApp, useLoaded } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { signOutGoogle } from "@/lib/firebase";
+import { signOutGoogle, startCloudSync, useSync } from "@/lib/firebase";
 
 export const Route = createFileRoute("/app")({
   head: () => ({
@@ -63,6 +63,13 @@ function AppPage() {
   useEffect(() => {
     if (loaded && !s.session) nav({ to: "/" });
   }, [loaded, s.session, nav]);
+  useEffect(() => {
+    if (loaded && s.session === "google") startCloudSync();
+  }, [loaded, s.session]);
+  const sync = useSync();
+  const cloudOn = s.session === "google" && sync.status !== "off";
+  const syncLabel = sync.status === "synced" ? t.syncSynced : sync.status === "syncing" ? t.syncSaving : sync.status === "conflict" ? t.syncConflict : t.syncError;
+  const SyncIcon = !cloudOn ? CloudUpload : sync.status === "synced" ? CloudCheck : sync.status === "syncing" ? RefreshCw : CloudAlert;
 
   const rows = mr.rows.filter(({ tx }) => {
     if (horizon && quincenaOf(tx.date) !== horizon) return false;
@@ -107,15 +114,15 @@ function AppPage() {
         </div>
         <div className="flex items-center gap-2">
           <TopIcons />
-          <button aria-label="Cloud" className="grid h-8 w-8 place-items-center rounded-md text-primary hover:bg-accent" onClick={() => setBackupOpen(true)}>
-            <CloudUpload className="h-5 w-5" strokeWidth={2.5} />
+          <button aria-label={cloudOn ? syncLabel : "Cloud"} title={cloudOn ? syncLabel : "Cloud"} className={`grid h-8 w-8 place-items-center rounded-md hover:bg-accent ${cloudOn && (sync.status === "error" || sync.status === "conflict") ? "text-destructive" : "text-primary"}`} onClick={() => setBackupOpen(true)}>
+            <SyncIcon className={`h-5 w-5 ${cloudOn && sync.status === "syncing" ? "animate-spin" : ""}`} strokeWidth={2.5} />
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger className="ml-2 flex items-center gap-2 border-l pl-4">
               <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{profileName[0]}</div>
               <div className="hidden text-left sm:block">
                 <div className="text-xs font-medium">{profileName}</div>
-                <div className="text-[10px] text-primary">{s.session === "google" ? t.cloudUser : t.local}</div>
+                <div className="text-[10px] text-primary">{s.session === "google" ? (cloudOn ? syncLabel : t.cloudUser) : t.local}</div>
               </div>
               <ChevronDown className="h-4 w-4 text-primary" />
             </DropdownMenuTrigger>
@@ -329,6 +336,7 @@ function AppPage() {
       <TagsDialog open={tagsOpen} onOpenChange={setTagsOpen} />
       <BackupDialog open={backupOpen} onOpenChange={setBackupOpen} monthKey={key} monthLabel={`${t.months[month]} ${year}`} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
+      <SyncConflictDialog />
     </div>
   );
 }

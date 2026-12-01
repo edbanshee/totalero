@@ -31,7 +31,8 @@ use the editor.
 
 ## Project rules
 - All money math lives in `src/lib/engine.ts` as integer cents and is recomputed from scratch (`computeAll`); UI never mutates balances directly, so cascades stay consistent.
-- App state lives in `src/lib/store.ts` (localStorage, guest mode); cloud sync will plug in later without changing the engine.
+- App state lives in `src/lib/store.ts` (localStorage); it flags `dirty` on any change to the backup data keys, so cloud sync needs no per-action hooks.
+- Cloud sync (`src/lib/firebase.ts`) mirrors the gzipped backup JSON to `backups/{uid}`; `decideSync` in engine.ts picks push/pull/conflict and every automatic write is guarded by the document's `at` stamp, so differing data is never replaced without the user choosing.
 - Loans and credit lines are derived per month by `computeCredit` in engine.ts from the movements themselves (installments/draws/payments are ordinary Tx rows linked by loanId/lineId), so the cash flow never holds duplicate payments.
 - Loan math (rate solved from total/installment, or implied by the payoff amount) lives in `loanTerms` in engine.ts; a loan's `direction` decides whether its installments are expenses (payable) or income (receivable), so receivables never count as my debt.
 - Loan date calculations use `periodDate` for forward and backward semi-monthly offsets, so creation and intermediate-installment entry share the same calendar anchors rather than fixed 15-day arithmetic.

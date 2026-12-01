@@ -538,3 +538,18 @@ export function validateBackup(o: unknown): string | null {
   }
   return null;
 }
+
+/* ---------- Cloud sync ---------- */
+export type SyncAction = "none" | "push" | "pull" | "mark" | "conflict";
+/**
+ * Decides what a device does with the cloud copy. `syncedAt` is the cloud stamp this device
+ * last matched (null = never synced with this account), `cloudAt` the stamp stored now
+ * (null = no cloud copy). Data is only replaced silently when one side has nothing to lose.
+ */
+export function decideSync(i: { localEmpty: boolean; dirty: boolean; syncedAt: number | null; cloudAt: number | null; same: boolean }): SyncAction {
+  if (i.cloudAt === null) return i.localEmpty ? "none" : "push";
+  if (i.same) return "mark";
+  if (i.localEmpty) return "pull";
+  if (i.syncedAt === i.cloudAt) return i.dirty ? "push" : "none";
+  return i.syncedAt !== null && !i.dirty ? "pull" : "conflict";
+}

@@ -14,6 +14,10 @@ export interface AppState {
   theme: "light" | "dark";
   session: null | "guest" | "google";
   userName: string | null;
+  /** Cloud sync bookkeeping: account and cloud stamp this device last matched, and unsaved local changes. */
+  syncUid: string | null;
+  syncAt: number | null;
+  dirty: boolean;
 }
 
 const KEY = "totalero:v1";
@@ -34,6 +38,9 @@ const defaults: AppState = {
   theme: "light",
   session: null,
   userName: null,
+  syncUid: null,
+  syncAt: null,
+  dirty: false,
 };
 
 let state: AppState = defaults;
@@ -64,7 +71,11 @@ export function loadStore() {
 export const isLoaded = () => loaded;
 
 export function setState(fn: (s: AppState) => Partial<AppState>) {
-  state = { ...state, ...fn(state) };
+  const patch = fn(state);
+  const next = { ...state, ...patch };
+  // Any change to the financial data is pending for the cloud unless the caller sets the flag itself.
+  if (!("dirty" in patch) && DATA_KEYS.some((k) => next[k] !== state[k])) next.dirty = true;
+  state = next;
   if (state.session !== "google") state = { ...state, userName: null };
   emit();
 }
@@ -73,6 +84,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+/** Subscribes non-React code (cloud sync) to every store change. */
+export const subscribeStore = subscribe;
 export function useApp(): AppState {
   return useSyncExternalStore(subscribe, () => state, () => defaults);
 }
@@ -327,6 +340,28 @@ export function importBackup(text: string): string | null {
   const b = o as Partial<AppState>;
   setState(() => ({ txs: b.txs ?? [], loans: b.loans ?? [], lines: b.lines ?? [], cards: b.cards ?? [], tags: b.tags ?? defaults.tags, initialBalance: Number(b.initialBalance) || 0 }));
   log(`Respaldo importado (${(b.txs ?? []).length} movimientos)`);
+  return null;
+}
+/** Compact, stable JSON of the financial data: what the cloud stores and what sync compares. */
+export function dataJson(src: Partial<AppState> = state): string {
+  const data: Record<string, unknown> = { app: "totalero", version: 1 };
+  for (const k of DATA_KEYS) data[k] = src[k];
+  return JSON.stringify(data);
+}
+/** Rewrites any backup text in the `dataJson` shape so two copies can be compared; null if unreadable. */
+export function normalizeData(text: string): string | null {
+  try { return dataJson(JSON.parse(text) as Partial<AppState>); } catch { return null; }
+}
+export const isEmptyData = (s: AppState = state) => !s.txs.length && !s.loans.length && !s.lines.length && !s.cards.length && s.initialBalance === 0;
+/** Replaces local data with the cloud copy and records it as in sync. Returns an error key or null. */
+export function applyCloudData(text: string, uid: string, at: number): string | null {
+  let o: unknown;
+  try { o = JSON.parse(text); } catch { return "badJson"; }
+  const err = validateBackup(o);
+  if (err) return err;
+  const b = o as Partial<AppState>;
+  setState(() => ({ txs: b.txs ?? [], loans: b.loans ?? [], lines: b.lines ?? [], cards: b.cards ?? [], tags: b.tags ?? defaults.tags, initialBalance: Number(b.initialBalance) || 0, syncUid: uid, syncAt: at, dirty: false }));
+  log(`Datos cargados de la nube (${(b.txs ?? []).length} movimientos)`);
   return null;
 }
 /** Deletes every movement of a month (YYYY-MM). */
