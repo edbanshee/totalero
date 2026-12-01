@@ -43,3 +43,4 @@ use the editor.
 - Pages routing uses Vite BASE_URL, and prepare-pages emits a document for every concrete content route so GitHub Pages can serve direct links without a 404 fallback.
 - Firebase is the only backend (browser auth + backups); there is no separate server target because all logic runs in the browser.
 - Logout awaits Firebase sign-out before clearing local identity; the store strips profile data from non-Google sessions on load and update so guest mode cannot inherit a previous account.
+- The welcome route (`/`) redirects to `/app` once the store is loaded with a session, and `/app` redirects back without one, so the session alone decides which screen a visit lands on.
