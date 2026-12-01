@@ -69,6 +69,13 @@ const dict = {
     backup: "Respaldos", exportJson: "Exportar respaldo (JSON)", importJson: "Importar respaldo", importWarn: "Importar reemplaza todos tus datos actuales.", imported: "Respaldo importado", clearMonth: "Borrar movimientos del mes", clearMonthConfirm: "Se borrarán todos los movimientos de este mes. ¿Continuar?", resetAll: "Reiniciar todo", resetConfirm: "Se borrarán todos tus datos. Exporta un respaldo antes. ¿Continuar?", history: "Historial", noHistory: "Sin operaciones registradas.", exported: "Respaldo descargado",
     backupErr: { badJson: "El archivo no es JSON válido.", notObject: "El archivo no tiene datos.", notTotalero: "Este archivo no es un respaldo de Totalero.", missing: "Al respaldo le faltan movimientos o etiquetas.", badTx: "El respaldo tiene movimientos dañados." } as Record<string, string>,
     totalAvail: "Total disponible", loansDebt: "Debes", loansOwed: "Te deben",
+    navOverview: "Resumen", navMovements: "Movimientos", navCards: "Tarjetas", navCredits: "Préstamos",
+    menu: "Menú", viewList: "Lista", viewTable: "Tabla", showMore: "Ver todos", seeAnnual: "Ver resumen anual",
+    monthBalanceTrend: "Tendencia del saldo", upcomingPending: "Próximos pendientes", recentMovements: "Últimos movimientos",
+    noPending: "Todo al día este mes", pickPeriod: "Elegir mes y año",
+    language: "Idioma", themeLabel: "Tema", lightMode: "Claro", darkMode: "Oscuro",
+    about: "Acerca de Totalero", navigation: "Navegación", tools: "Herramientas", preferences: "Preferencias",
+    vsOpening: "vs inicio", openingShort: "Inicio", closingShort: "Cierre", disabledShort: "Deshabilitado",
   },
   en: {
     welcome: "Welcome to Totalero",
@@ -138,6 +145,13 @@ const dict = {
     backup: "Backups", exportJson: "Export backup (JSON)", importJson: "Import backup", importWarn: "Importing replaces all your current data.", imported: "Backup imported", clearMonth: "Delete this month's movements", clearMonthConfirm: "All movements of this month will be deleted. Continue?", resetAll: "Reset everything", resetConfirm: "All your data will be deleted. Export a backup first. Continue?", history: "History", noHistory: "No operations recorded.", exported: "Backup downloaded",
     backupErr: { badJson: "The file is not valid JSON.", notObject: "The file has no data.", notTotalero: "This file is not a Totalero backup.", missing: "The backup is missing movements or tags.", badTx: "The backup has damaged movements." } as Record<string, string>,
     totalAvail: "Total available", loansDebt: "You owe", loansOwed: "Owed to you",
+    navOverview: "Overview", navMovements: "Movements", navCards: "Cards", navCredits: "Loans",
+    menu: "Menu", viewList: "List", viewTable: "Table", showMore: "Show all", seeAnnual: "View annual summary",
+    monthBalanceTrend: "Balance trend", upcomingPending: "Upcoming pending", recentMovements: "Recent movements",
+    noPending: "All caught up this month", pickPeriod: "Select month & year",
+    language: "Language", themeLabel: "Theme", lightMode: "Light", darkMode: "Dark",
+    about: "About Totalero", navigation: "Navigation", tools: "Tools", preferences: "Preferences",
+    vsOpening: "vs opening", openingShort: "Start", closingShort: "End", disabledShort: "Disabled",
   },
 } as const;
 

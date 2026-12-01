@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { CreditCard as CardIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, CreditCard as CardIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MobileViewToggle, type ViewMode } from "@/components/totalero/MobileShell";
+import { Num } from "@/components/totalero/Num";
 import { cardMonth, formatMoney, monthKey, parseDate, quincenaOf, toCents, type CreditCard } from "@/lib/engine";
 import { addCard, deleteCard, getState, setCardStatement, updateCard, useApp } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -17,6 +19,7 @@ export function CardsSection({ year, month }: { year: number; month: number }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [f, setF] = useState(emptyForm);
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
   const key = monthKey(year, month);
   const rows = s.cards.map((c) => cardMonth(c, s.txs, year, month));
   const fm = (c: number) => formatMoney(c, t.lang);
@@ -80,16 +83,128 @@ export function CardsSection({ year, month }: { year: number; month: number }) {
     );
   };
 
+  const mobileList = (half: 1 | 2) => {
+    const list = rows.filter((r) => quincenaOf(r.pay) === half);
+    return (
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="border-b bg-muted/40 px-3.5 py-2 text-xs font-semibold text-foreground">
+          {half === 1 ? t.half1 : t.half2}
+        </div>
+        {list.length === 0 ? (
+          <p className="px-3.5 py-4 text-center text-xs text-muted-foreground">—</p>
+        ) : (
+          <div>
+            {list.map((r) => {
+              const paid = r.status === "paid";
+              const meta = [
+                `${t.payDate} ${day(r.pay)}`,
+                `${t.cutDate} ${day(r.cut)}`,
+                ...(r.card.limit != null ? [`${t.cardLimit} ${fm(r.card.limit)}`] : []),
+              ].join(" · ");
+              return (
+                <div
+                  key={r.card.id}
+                  className={`flex min-h-[64px] items-center gap-2 border-b px-3 py-2.5 last:border-b-0 ${
+                    paid ? "bg-muted/30" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-label={`${t.cardPaidMonth} · ${r.card.name}`}
+                    onClick={() => setCardStatement(r.card.id, key, r.amount, !paid)}
+                    className="-ml-1 grid h-11 w-11 shrink-0 place-items-center rounded-full active:scale-95 transition-transform"
+                  >
+                    <div className="relative grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary">
+                      <CardIcon className="h-4 w-4" />
+                      {paid && (
+                        <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full border-2 border-card bg-positive text-white">
+                          <Check className="h-2.5 w-2.5" strokeWidth={3.25} />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => edit(r.card)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className={`truncate text-sm font-medium ${paid ? "text-muted-foreground" : "text-foreground"}`}>
+                      {r.card.name}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <Num>{meta}</Num>
+                    </div>
+                  </button>
+                  <div className="shrink-0 text-right">
+                    <div className={`font-num text-sm font-semibold tabular-nums ${paid ? "text-muted-foreground" : "text-foreground"}`}>
+                      {r.amount == null ? "—" : fm(r.amount)}
+                    </div>
+                    <div className={`mt-0.5 text-[11px] font-medium ${paid ? "text-positive" : "text-muted-foreground"}`}>
+                      {paid ? t.paid : t.pendingS}
+                    </div>
+                  </div>
+                  <div className="-mr-1 flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      aria-label={`${t.editCard} · ${r.card.name}`}
+                      onClick={() => edit(r.card)}
+                      className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t.deleteCard} · ${r.card.name}`}
+                      onClick={() => deleteCard(r.card.id)}
+                      className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted active:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <section className="rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-xl border bg-card p-4 md:rounded-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3">
           <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary"><CardIcon className="h-5 w-5" /></div>
           <h3 className="text-base font-semibold">{t.cardsTitle}</h3>
         </div>
-        <Button size="sm" onClick={() => { setEditing(null); setF(emptyForm); setOpen(true); }}><Plus className="h-4 w-4" />{t.newCard}</Button>
+        <div className="flex items-center gap-2">
+          {s.cards.length > 0 && <MobileViewToggle mode={viewMode} onChange={setViewMode} />}
+          <Button size="sm" onClick={() => { setEditing(null); setF(emptyForm); setOpen(true); }} className="whitespace-nowrap"><Plus className="h-4 w-4" />{t.newCard}</Button>
+        </div>
       </div>
-      {s.cards.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t.noCards}</p> : <div className="mt-4 grid gap-3 xl:grid-cols-2">{table(1)}{table(2)}</div>}
+      {s.cards.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{t.noCards}</p>
+      ) : (
+        <>
+          <div className="mt-4 hidden gap-3 md:grid xl:grid-cols-2">
+            {table(1)}
+            {table(2)}
+          </div>
+          <div className="mt-3.5 space-y-3 md:hidden">
+            {viewMode === "list" ? (
+              <>
+                {mobileList(1)}
+                {mobileList(2)}
+              </>
+            ) : (
+              <>
+                {table(1)}
+                {table(2)}
+              </>
+            )}
+          </div>
+        </>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto">
           <DialogHeader><DialogTitle>{editing ? t.editCard : t.newCard}</DialogTitle></DialogHeader>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Landmark, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
+import { Check, Eye, EyeOff, Landmark, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { MobileViewToggle, type ViewMode } from "@/components/totalero/MobileShell";
 import { Num } from "@/components/totalero/Num";
 import { emptyLoanForm, LoanFields, readLoanForm } from "@/components/totalero/LoanFields";
 import { formatMoney, formatNum, installmentType, monthKey, periodRate, simulateExtra, toCents, type CreditMonth, type LineMonth, type Loan } from "@/lib/engine";
@@ -72,6 +73,7 @@ function LoanDetail({ loan }: { loan: Loan }) {
   const [extra, setExtra] = useState("");
   const [at, setAt] = useState("1");
   const [editing, setEditing] = useState(false);
+  const [amortView, setAmortView] = useState<ViewMode>("list");
   const ty = installmentType(loan);
 
   const inst = s.txs.filter((x) => x.loanId === loan.id && x.type === ty).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -95,16 +97,46 @@ function LoanDetail({ loan }: { loan: Loan }) {
   return (
     <div className="mt-4 grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="rounded-lg border">
-        <div className="flex items-center justify-between px-4 pt-3">
-          <h4 className="font-semibold">{t.amort} · {loan.institution}</h4>
-          <div className="flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setLoanHidden(loan.id, !loan.hidden)}>{loan.hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}{loan.hidden ? t.showLoan : t.hideLoan}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{t.editLoan}</Button>
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => window.confirm(t.deleteLoanConfirm) && deleteLoan(loan.id)}><Trash2 className="h-4 w-4" />{t.deleteLoan}</Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+          <h4 className="min-w-0 truncate font-semibold">{t.amort} · {loan.institution}</h4>
+          <div className="flex flex-wrap items-center gap-1">
+            <MobileViewToggle mode={amortView} onChange={setAmortView} />
+            <Button variant="ghost" size="sm" onClick={() => setLoanHidden(loan.id, !loan.hidden)}>{loan.hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}<span className="hidden sm:inline">{loan.hidden ? t.showLoan : t.hideLoan}</span></Button>
+            <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /><span className="hidden sm:inline">{t.editLoan}</span></Button>
+            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => window.confirm(t.deleteLoanConfirm) && deleteLoan(loan.id)}><Trash2 className="h-4 w-4" /><span className="hidden sm:inline">{t.deleteLoan}</span></Button>
           </div>
         </div>
         <LoanDialog open={editing} onOpenChange={setEditing} onCreated={() => {}} defaultDate={loan.startDate} edit={loan} />
-        <div className="mt-2 max-h-[420px] overflow-auto">
+        {/* Mobile List View */}
+        {amortView === "list" && (
+          <div className="mt-2 max-h-[420px] divide-y overflow-y-auto border-t md:hidden">
+            {rows.map(({ x, capital, interest, balance }) => (
+              <div key={x.id} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${x.enabled ? "" : "opacity-40"} ${x.done ? "bg-muted/30" : ""}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <span className="font-num tabular-nums">
+                      {x.installment != null ? `#${x.installment}` : t.extraAmt}
+                    </span>
+                    <span className="text-xs font-normal text-muted-foreground">·</span>
+                    <span className="font-num text-xs font-normal text-muted-foreground tabular-nums">{x.date}</span>
+                    {x.done && <Check className="h-3.5 w-3.5 text-positive" strokeWidth={3} />}
+                  </div>
+                  <div className="mt-0.5 truncate font-num text-xs text-muted-foreground tabular-nums">
+                    {`${t.capital} ${fn(capital)} · ${t.interest} ${fn(interest)}`}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right font-num tabular-nums">
+                  <div className="text-sm font-semibold">{fn(x.projected)}</div>
+                  <div className={`text-[11px] ${ty === "income" ? "text-positive" : "text-destructive"}`}>
+                    {`${t.balanceLeft} ${fn(balance)}`}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {/* Desktop Always / Mobile Table Mode */}
+        <div className={`mt-2 max-h-[420px] overflow-auto ${amortView === "list" ? "hidden md:block" : "block"}`}>
           <table className="w-full min-w-[600px] text-sm">
             <thead className="sticky top-0 border-y bg-muted text-[11px] uppercase text-muted-foreground">
               <tr>{[t.installmentN, t.date, t.capital, t.interest, t.totalPay, t.balanceLeft, t.done].map((h, i) => <th key={h} className={`px-3 py-2 font-medium ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>)}</tr>
@@ -229,42 +261,128 @@ export function LinesSection({ cm, monthLabel, month }: { cm: CreditMonth; month
       {s.lines.length === 0 && !cm.lines.length ? (
         <p className="mt-3 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t.noLines}</p>
       ) : (
-        <table className="mt-3 w-full text-sm">
-          <thead className="border-b text-[11px] uppercase text-muted-foreground">
-            <tr>{[t.lineName, t.used, t.available, ""].map((h, i) => <th key={i} className={`py-2 font-medium ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr>
-          </thead>
-          <tbody>
+        <>
+          {/* Mobile Touch List */}
+          <div className="mt-3 divide-y rounded-xl border md:hidden">
             {s.lines.map((line) => {
               const lm = cm.lines.find((x) => x.id === line.id);
               return (
-                <tr key={line.id} className="border-b">
-                  <td className="py-2.5 pr-2">
-                    <div className="font-medium">{line.name}</div>
-                    {lm && <div className="font-num text-[11px] text-muted-foreground tabular-nums">{t.limit}: {fn(lm.limit)}</div>}
-                  </td>
-                  <td className="text-right font-num tabular-nums text-destructive">{lm ? fn(lm.used) : "—"}</td>
-                  <td className="text-right">{lm ? availCell(lm) : "—"}</td>
-                  <td className="w-8 text-right">
-                    <button aria-label={t.deleteLine} onClick={() => deleteLine(line.id)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
-                  </td>
-                </tr>
+                <div key={line.id} className="flex items-center justify-between gap-2 px-3.5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{line.name}</div>
+                    {lm && (
+                      <div className="mt-0.5 truncate font-num text-xs text-muted-foreground tabular-nums">
+                        {`${t.limit} ${fn(lm.limit)} · ${t.used} ${fn(lm.used)}`}
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-num text-sm font-semibold tabular-nums text-positive">
+                      {lm ? fn(lm.available) : "—"}
+                      {lm?.manual && <span className="ml-1 text-primary">•</span>}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">{t.available}</div>
+                  </div>
+                  <div className="-mr-1 flex shrink-0 items-center">
+                    {lm && (
+                      <button
+                        type="button"
+                        aria-label={t.availEdit}
+                        onClick={() => setAdj(lm)}
+                        className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={t.deleteLine}
+                      onClick={() => deleteLine(line.id)}
+                      className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted active:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
               );
             })}
             {cm.lines.filter((x) => s.loans.some((l) => l.id === x.id)).map((lm) => (
-              <tr key={lm.id} className="border-b">
-                <td className="py-2.5 pr-2">
-                  <div className="font-medium">{lm.name} <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{t.revolvingLine}</span></div>
-                  <div className="font-num text-[11px] text-muted-foreground tabular-nums">{t.limit}: {fn(lm.limit)}</div>
-                </td>
-                <td className="text-right font-num tabular-nums text-destructive">{fn(lm.used)}</td>
-                 <td className="text-right">{availCell(lm)}</td>
-                <td className="w-8 text-right">
-                  <button aria-label={t.deleteLine} onClick={() => removeRevolvingLine(lm.id)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
-                </td>
-              </tr>
+              <div key={lm.id} className="flex items-center justify-between gap-2 px-3.5 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">
+                    {lm.name} <span className="text-xs font-normal text-primary">· {t.revolvingLine}</span>
+                  </div>
+                  <div className="mt-0.5 truncate font-num text-xs text-muted-foreground tabular-nums">
+                    {`${t.limit} ${fn(lm.limit)} · ${t.used} ${fn(lm.used)}`}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="font-num text-sm font-semibold tabular-nums text-positive">
+                    {fn(lm.available)}
+                    {lm.manual && <span className="ml-1 text-primary">•</span>}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">{t.available}</div>
+                </div>
+                <div className="-mr-1 flex shrink-0 items-center">
+                  <button
+                    type="button"
+                    aria-label={t.availEdit}
+                    onClick={() => setAdj(lm)}
+                    className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t.deleteLine}
+                    onClick={() => removeRevolvingLine(lm.id)}
+                    className="grid h-10 w-9 place-items-center rounded-lg text-muted-foreground active:bg-muted active:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+
+          {/* Desktop Table */}
+          <table className="mt-3 hidden w-full text-sm md:table">
+            <thead className="border-b text-[11px] uppercase text-muted-foreground">
+              <tr>{[t.lineName, t.used, t.available, ""].map((h, i) => <th key={i} className={`py-2 font-medium ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {s.lines.map((line) => {
+                const lm = cm.lines.find((x) => x.id === line.id);
+                return (
+                  <tr key={line.id} className="border-b">
+                    <td className="py-2.5 pr-2">
+                      <div className="font-medium">{line.name}</div>
+                      {lm && <div className="font-num text-[11px] text-muted-foreground tabular-nums">{t.limit}: {fn(lm.limit)}</div>}
+                    </td>
+                    <td className="text-right font-num tabular-nums text-destructive">{lm ? fn(lm.used) : "—"}</td>
+                    <td className="text-right">{lm ? availCell(lm) : "—"}</td>
+                    <td className="w-8 text-right">
+                      <button aria-label={t.deleteLine} onClick={() => deleteLine(line.id)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {cm.lines.filter((x) => s.loans.some((l) => l.id === x.id)).map((lm) => (
+                <tr key={lm.id} className="border-b">
+                  <td className="py-2.5 pr-2">
+                    <div className="font-medium">{lm.name} <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{t.revolvingLine}</span></div>
+                    <div className="font-num text-[11px] text-muted-foreground tabular-nums">{t.limit}: {fn(lm.limit)}</div>
+                  </td>
+                  <td className="text-right font-num tabular-nums text-destructive">{fn(lm.used)}</td>
+                  <td className="text-right">{availCell(lm)}</td>
+                  <td className="w-8 text-right">
+                    <button aria-label={t.deleteLine} onClick={() => removeRevolvingLine(lm.id)} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <LineDialog state={dlg} onClose={() => setDlg(null)} />
       <AdjustDialog lm={adj} month={month} monthLabel={monthLabel} onClose={() => setAdj(null)} />
